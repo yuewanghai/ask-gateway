@@ -1,0 +1,116 @@
+# ask-gateway
+
+**A local desktop gateway that turns an AI agent's pending decision into a real dialog — instead of a hung process.**
+
+[English](README.md) | [简体中文](README.zh-CN.md)
+
+AI agents hit points where they need a human: which of two approaches, whether to overwrite a file, whether to spend the money. A CLI agent cannot ask — in non-interactive mode its confirmation prompt is auto-declined and the task simply stops.
+
+`ask-gateway` gives that question a place to land: a native desktop window, a tray inbox, and a ticket the caller can wait on (or come back to).
+
+```
+agent ──MCP/CLI──▶ askd ──▶ askwin (dialog)  ──▶ answer
+                    │
+                    └────▶ asktray (inbox, memo, audit)
+```
+
+## Components
+
+| Binary | Role |
+|---|---|
+| `askd` | Daemon. Owns the UNIX socket, tickets, session memo, dedup, audit log, built-in guard, and the MCP server (`--mcp`). |
+| `askwin` | The dialog. Qt6 + QWebEngine, frameless, 3px time bar, choice cards, remark box, two scope segments. |
+| `asktray` | Tray icon: pending inbox, corner chip, "this task's memo" with per-entry revoke, policy ledger, guard switch. |
+
+No Python, no Node, no Electron. Three C++ binaries against Qt6.
+
+## The two decisions that shape everything
+
+**1. The window's lifetime is bound to "somebody is still waiting", not to a clock.**
+
+- Timer hits zero → close the window first, then return `timeout`.
+- Any interaction (click, keystroke, focus) freezes the timer; the remaining time is stored, not reset.
+- After `idle_grace_s` (default 180) with no interaction, it resumes from the **remaining** amount.
+- If the caller's socket disconnects, the window is killed immediately and the ticket becomes `expired`.
+
+A late answer is not an answer. Keeping a zombie window around to collect it only produces the illusion that someone answered.
+
+**2. Scope has exactly two values, and neither of them is permanent.**
+
+- `once` — this one time (default).
+- `session` — don't ask again for this decision point **in this task**; stored in the daemon's memory, gone after restart, revocable from the tray.
+- `always` is still accepted from legacy callers but downgraded to `session`, with a `note` explaining why. The window never writes a permanent rule.
+
+Ask asks about things that have no fixed answer yet. Turning that into a permanent policy creates a rule with no ledger — six months later nobody can say which click wrote it.
+
+Corollary: **permissions, privilege escalation and credentials never go through Ask.** Ask asks "which one"; permissions ask "may I"; credentials ask "who are you". Three different channels, three different lifetimes.
+
+## Build
+
+Requires a C++17 compiler, Qt 6 (Core/Gui/Widgets/Network/WebEngine/WebChannel), `libX11`, `libXss`, and Qt's `moc` somewhere under `/usr/lib/qt6`.
+
+```bash
+./build.sh            # → askd, askwin, asktray
+./package_deb.sh      # → ask-gateway_<ver>_amd64.deb
+sudo dpkg -i ask-gateway_0.9.8_amd64.deb
+systemctl --user restart askd.service
+```
+
+The build is self-contained: Qt WebEngine headers are vendored under `.qt-headers/`, so you do not need the `-dev` packages, only the runtime libraries and `moc`.
+
+## Run
+
+```bash
+askd --daemon                      # start the daemon (or use the systemd user unit)
+askd --send request.json           # ask and wait for the answer
+askd --health                      # daemon state
+askd --tickets                     # pending / deferred tickets
+askd --sessions                    # this task's memo
+askd --forget <key>                # revoke one memo entry (also clears its dedup record)
+askd --mcp                         # stdio MCP server for agent hosts
+```
+
+A minimal request:
+
+```json
+{
+  "op": "ask",
+  "timeout_s": 90,
+  "request": {
+    "headline": "如何落地这次改动",
+    "detail": "两条路都能到，差别在代价。",
+    "mode": "confirm",
+    "key": "deploy.strategy",
+    "blocks": [
+      { "type": "choice_cards",
+        "items": [
+          { "id": "a", "label": "就地改", "consequence": "不动拷贝，风险集中在一处" },
+          { "id": "b", "label": "先备份再改", "consequence": "多一步拷贝，回滚容易" }
+        ] }
+    ]
+  }
+}
+```
+
+## Files and paths
+
+| Path | What |
+|---|---|
+| `/run/user/<uid>/askd.sock` | Daemon socket (`$XDG_RUNTIME_DIR/askd.sock`) |
+| `~/.config/ask-gateway/config.json` | Settings (idle grace, guard on/off, etc.) |
+| `~/.config/ask-gateway/policy.json` | Permission rules — written by the host app, **never** by Ask scopes |
+| `~/.config/ask-gateway/mcp.json` | MCP registration |
+| `~/.local/share/ask-gateway/answers.jsonl` | Audit: every question and answer |
+| `~/.local/share/ask-gateway/dedup.json` | Fingerprint → recent answer, 600s window |
+| `~/.local/share/ask-gateway/tickets/` | Deferred tickets |
+
+## Limitations
+
+- Linux/X11 only. Developed and tested on Deepin 23; the WebEngine window expects a graphical session.
+- One dialog at a time per decision point; concurrent identical fingerprints are deduplicated rather than queued twice.
+- `install.sh` in this repo still assumes the original monorepo layout (`tools/askd/...`); for a standalone clone, use `build.sh` + `package_deb.sh`.
+- No mobile client, no cloud dashboard, no multi-approver sign-off. Those are deliberate omissions, not backlog.
+
+## License
+
+No license file yet, which means all rights reserved by default. If you want to reuse this, open an issue and we will pick one.
