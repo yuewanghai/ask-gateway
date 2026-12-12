@@ -8,6 +8,24 @@ AI agents hit points where they need a human: which of two approaches, whether t
 
 `ask-gateway` gives that question a place to land: a native desktop window, a tray inbox, and a ticket the caller can wait on (or come back to).
 
+**It is a local decision service, not a prompt.** It looks like a Skill plus an MCP
+tool, but the semantics live in `askd`, outside the agent's process: tickets,
+timeouts, the tray inbox, dedup and audit. The Skill and the MCP server are just
+the two interfaces it exposes to different clients.
+
+Four boundaries:
+
+- **It narrows; it does not expand.** A free-form conversation is compressed into one
+  decidable question: options, evidence, a deadline, a scope. This is not room for the
+  model to riff — it is pressure to ask something that can actually be answered.
+- **Input only.** Ask brings a human decision back. Putting the agent's output on
+  screen is the client's job (that is Baozi); the two point in opposite directions.
+- **It grants nothing.** Permissions ask "may I", credentials ask "who are you", Ask
+  asks "which one" — three channels, three lifecycles, none a substitute for another.
+- **Form follows the decision.** A trade-off gets a comparison, a change gets a diff, a
+  parameter gets a wizard, an irreversible act gets a hold. The form exists so the
+  judgement has something to stand on, not to look good.
+
 ```
 agent ──MCP/CLI──▶ askd ──▶ askwin (dialog)  ──▶ answer
                     │
