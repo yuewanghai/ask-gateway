@@ -54,7 +54,7 @@ Requires a C++17 compiler, Qt 6 (Core/Gui/Widgets/Network/WebEngine/WebChannel),
 ```bash
 ./build.sh            # → askd, askwin, asktray
 ./package_deb.sh      # → ask-gateway_<ver>_amd64.deb
-sudo dpkg -i ask-gateway_0.9.8_amd64.deb
+sudo dpkg -i ask-gateway_0.9.9_amd64.deb
 systemctl --user restart askd.service
 ```
 
@@ -115,9 +115,9 @@ A minimal request:
 
 ## Related project
 
-- **[Baozi](https://github.com/yuewanghai/baozi)** — the ACP desktop client. It sends
-  questions of the *which one* kind here, and keeps *may I* questions (permissions)
-  in its own window. Both are MIT.
+- **[Baozi](https://github.com/yuewanghai/baozi)** — the desktop window for the Doubao
+  CLI. It sends questions of the *which one* kind here, and keeps *may I* questions
+  (permissions) in its own window. Both are MIT.
 
 ## Links
 

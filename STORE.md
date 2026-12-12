@@ -8,7 +8,7 @@ deepin 社区投递系统（appdelivery.deepin.org.cn）需要的字段都在这
 |---|---|
 | 应用名称 | Ask |
 | 包名 | ask-gateway |
-| 版本 | 0.9.8 |
+| 版本 | 0.9.9 |
 | 适配系统 | deepin 23 / x86_64 |
 | 分类 | 实用工具 → 桌面辅助（次选：开发工具） |
 | 官网 / 源码 | https://github.com/yuewanghai/ask-gateway |
@@ -67,4 +67,4 @@ credentials never go through Ask.
 
 ## 姊妹项目
 
-- Baozi（ACP 桌面会话窗）：https://github.com/yuewanghai/baozi —— 它把需要“决定”的问题交给 Ask，需要“权限”的问题自己弹卡。
+- Baozi（豆包 CLI 的桌面会话窗）：https://github.com/yuewanghai/baozi —— 它把需要“决定”的问题交给 Ask，需要“权限”的问题自己弹卡。

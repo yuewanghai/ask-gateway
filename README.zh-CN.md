@@ -54,7 +54,7 @@ Ask 问的是**还没有固定答案**的事。把它变成永久策略，等于
 ```bash
 ./build.sh            # → askd、askwin、asktray
 ./package_deb.sh      # → ask-gateway_<ver>_amd64.deb
-sudo dpkg -i ask-gateway_0.9.8_amd64.deb
+sudo dpkg -i ask-gateway_0.9.9_amd64.deb
 systemctl --user restart askd.service
 ```
 
@@ -115,7 +115,7 @@ askd --mcp                         # 给 Agent 宿主用的 stdio MCP server
 
 ## 姊妹项目
 
-- **[Baozi](https://github.com/yuewanghai/baozi)** —— ACP 桌面会话窗。它把“选哪个”
+- **[Baozi](https://github.com/yuewanghai/baozi)** —— 豆包 CLI 的桌面会话窗。它把“选哪个”
   的问题交给这里，把“能不能”的问题（权限）留在自己窗口里弹。两个项目都是 MIT。
 
 ## 链接
