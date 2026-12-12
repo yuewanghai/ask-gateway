@@ -1389,7 +1389,7 @@ private:
         a["scope"] = scope;
         if (downgraded)
             a["note"] = "永久记住已停用：这条按『本任务内不再问』处理，没有写入 policy。"
-                        "要长期生效请改 ChatWin 的权限配置。";
+                        "要长期生效请改 Baozi 的权限配置。";
         if (scope == "once") return;
 
         if (scope == "session") {
@@ -1740,9 +1740,9 @@ static QJsonObject toolSchemas() {
     auto add = [&](const QString &name, const QString &desc, QJsonObject schema) {
         tools.append(QJsonObject{{"name", name}, {"description", desc}, {"inputSchema", schema}});
     };
-    // 权限/提权不归 Ask：Ask 只用来问"要做什么、选哪个"，授权一律走 ChatWin 的权限卡。
+    // 权限/提权不归 Ask：Ask 只用来问"要做什么、选哪个"，授权一律走 Baozi 的权限卡。
     // 两边混在一张卡里，用户会以为自己已经批了管理员权限，实际只是选了个选项。
-    add("ask", "只用于让用户在几个做法之间做选择（删哪些、保留哪些、用哪种方案）。权限、提权、sudo/管理员密码这类授权不要用本工具问——那是 ChatWin 权限卡的事，问了也换不来权限。向用户弹结构化提问并等待作答；超时进待答箱并返回 status=timeout + ticket。status=denied 表示被本地拒绝清单拦下，别再问。status=unsure 表示用户点了「我不确定，你去查」：这不是一个选择，choice 为空，别把空值当成同意——自己查证后再问或缩小范围。", QJsonObject{
+    add("ask", "只用于让用户在几个做法之间做选择（删哪些、保留哪些、用哪种方案）。权限、提权、sudo/管理员密码这类授权不要用本工具问——那是 Baozi 权限卡的事，问了也换不来权限。向用户弹结构化提问并等待作答；超时进待答箱并返回 status=timeout + ticket。status=denied 表示被本地拒绝清单拦下，别再问。status=unsure 表示用户点了「我不确定，你去查」：这不是一个选择，choice 为空，别把空值当成同意——自己查证后再问或缩小范围。", QJsonObject{
         {"type", "object"},
         {"properties", QJsonObject{
             {"headline", QJsonObject{{"type", "string"}}},

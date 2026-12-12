@@ -110,7 +110,7 @@ A minimal request:
 
 - Linux/X11 only. Developed and tested on Deepin 23; the WebEngine window expects a graphical session.
 - One dialog at a time per decision point; concurrent identical fingerprints are deduplicated rather than queued twice.
-- `install.sh` in this repo still assumes the original monorepo layout (`tools/askd/...`); for a standalone clone, use `build.sh` + `package_deb.sh`.
+- `install.sh enable|disable|status|register|unregister` drives the user-level systemd units and the MCP registration; it resolves binaries next to itself, so run `./build.sh` first.
 - No mobile client, no cloud dashboard, no multi-approver sign-off. Those are deliberate omissions, not backlog.
 
 ## Related project

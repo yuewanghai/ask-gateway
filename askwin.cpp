@@ -2418,7 +2418,7 @@ int main(int argc, char **argv) {
     if (args.contains("--mock")) {
         const QString mp = args.value(args.indexOf("--mock") + 1);
         QWidget *mw = new QWidget;
-        mw->setWindowTitle("chatwin-mock");
+        mw->setWindowTitle("baozi-mock");
         mw->resize(900, 660);
         QWebEngineView *mv = new QWebEngineView(mw);
         mv->setGeometry(0, 0, 900, 660);

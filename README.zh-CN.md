@@ -110,7 +110,7 @@ askd --mcp                         # 给 Agent 宿主用的 stdio MCP server
 
 - 只支持 Linux/X11。在 Deepin 23 上开发和验证；WebEngine 窗口要求有图形会话。
 - 同一决策点一次只有一个弹窗；相同指纹的并发请求走去重，不会排两次队。
-- 仓库里的 `install.sh` 仍按原来的单仓布局（`tools/askd/...`）写路径；独立克隆请用 `build.sh` + `package_deb.sh`。
+- `install.sh enable|disable|status|register|unregister` 负责用户级 systemd 单元与 MCP 注册，二进制按脚本所在目录解析，先跑 `./build.sh` 即可。
 - 没有移动端，没有云端看板，没有多审批人会签。这些是有意不做，不是待办。
 
 ## 姊妹项目
