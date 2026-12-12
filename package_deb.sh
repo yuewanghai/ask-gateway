@@ -10,7 +10,7 @@
 #     ~/.config/systemd/user/ 以便在无法 sudo 的机器上也能开机自启。
 set -eu
 
-VER="0.9.12"
+VER="0.9.13"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ICONDIR="${ICONDIR:-/tmp/asicon}"
 ROOT="/tmp/askdeb/ask-gateway"

@@ -42,7 +42,7 @@ static QString g_self;
 // 版本与协议声明：宿主注册前读 health 判断能不能对接。
 // 版本号只回答"能不能连"，caps 回答"能画什么、能做什么"；
 // 宿主拿 proto 与本机的区间取交集，为空就退回自己的兜底渲染。
-static const char *kAskdVersion = "0.9.12";
+static const char *kAskdVersion = "0.9.13";
 static const int kProtoVersion = 1;
 static const char *kProtoMin = "1";
 static const char *kProtoMax = "1";
