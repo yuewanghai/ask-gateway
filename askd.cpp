@@ -42,7 +42,7 @@ static QString g_self;
 // 版本与协议声明：宿主注册前读 health 判断能不能对接。
 // 版本号只回答"能不能连"，caps 回答"能画什么、能做什么"；
 // 宿主拿 proto 与本机的区间取交集，为空就退回自己的兜底渲染。
-static const char *kAskdVersion = "0.9.10";
+static const char *kAskdVersion = "0.9.11";
 static const int kProtoVersion = 1;
 static const char *kProtoMin = "1";
 static const char *kProtoMax = "1";
@@ -810,6 +810,7 @@ struct Job {
     QString ticketId;          // 已存在的票据（resume 时复用）
     int waitCount = 0;         // 第几次等
     QJsonObject remote;        // 远程作答（不走窗口）
+    bool rendererMode = false; // 这一张卡是交给宿主渲染器画的，没有 askwin 进程
     bool dropped = false;      // forget 掉的任务不再落票据
 
     // 交互感知：人一旦动过窗口，到期时间就冻结；空闲超过 grace 再恢复。
@@ -835,6 +836,15 @@ public:
         QFile::setPermissions(m_sock, QFile::ReadOwner | QFile::WriteOwner);
         connect(&m_server, &QLocalServer::newConnection, this, &Daemon::onConn);
         m_started.start();
+        // 渲染器心跳：10 秒一次报文，30 秒没声就认为它没了。
+        // 没有这层，宿主崩溃后守护进程会一直往一个死 socket 写卡片，人永远看不到。
+        m_rendererWatch = new QTimer(this);
+        m_rendererWatch->setInterval(5000);
+        connect(m_rendererWatch, &QTimer::timeout, this, [this] {
+            if (m_renderer && m_rendererSeen.isValid() && m_rendererSeen.elapsed() > 30000)
+                rendererDrop("心跳超时（30s 无报文）");
+        });
+        m_rendererWatch->start();
         return true;
     }
 private slots:
@@ -843,6 +853,14 @@ private slots:
         if (!c->canReadLine() && !c->waitForReadyRead(2000)) { c->disconnectFromServer(); c->deleteLater(); return; }
         const QJsonObject req = QJsonDocument::fromJson(c->readLine()).object();
         const QString op = req.value("op").toString("ask");
+
+        // 渲染器注册：这条连接要一直挂着，不能回完就断
+        if (op == "renderer.hello") { attachRenderer(c, req); return; }
+        if (op == "renderer.ping") {              // 兼容不带上下文的裸心跳（一次性连接）
+            reply(c, QJsonObject{{"status", "ok"}, {"pong", true},
+                                 {"renderer", !m_renderer.isNull()}});
+            return;
+        }
 
         // 本任务记住的那些条目，要能被看见、能被撤销。
         // 只存在守护进程内存里，重启即空——这是"先把这轮干完"的边界，别让它变成隐藏策略。
@@ -1115,6 +1133,7 @@ private slots:
                                       {"current", kProtoVersion}}},
                 {"caps", QJsonArray{"ask", "ticket", "await", "policy", "deny",
                                     "notify", "guard", "pending"}},
+                {"renderer", m_rendererInfo},
                 {"askwin", askwinPath()},
                 {"askwin_exists", QFile::exists(askwinPath())}}}};
         } else if (op == "pending" || op == "tickets") {
@@ -1368,6 +1387,7 @@ private slots:
     void onTimeout() {
         Job *j = m_cur;
         if (!j) return;
+        if (j->rendererMode && j->timer) rendererSend(QJsonObject{{"event", "close"}, {"ticket", j->ticketId}});
         if (j->proc) { j->proc->kill(); }
         QJsonObject o{{"status", "timeout"}, {"elapsed_ms", double(j->clock.elapsed())}};
         // 窗卡死被 kill 也是"没人答"，兜底得跟正常超时一致，否则同一条规则两条路两个结果
@@ -1424,6 +1444,153 @@ private:
             a["policy_saved"] = key;
         }
     }
+
+    // ---------- 渲染器：宿主自己画卡，引擎只出数据 ----------
+    // 协议见 docs/RENDERER.md。宿主只回"原始选择"，作用域、去重、审计全留在这里。
+    static QJsonArray supportedCaps() {
+        return QJsonArray{"choice_cards", "multi_list", "form", "split", "scorecard",
+                          "timeline", "weights", "assumptions", "diff", "compare",
+                          "wizard", "table", "image", "code", "html", "markdown"};
+    }
+
+    void rendererSend(const QJsonObject &o) {
+        if (!m_renderer || m_renderer->state() != QLocalSocket::ConnectedState) return;
+        m_renderer->write((dumps(o) + "\n").toUtf8());
+        m_renderer->flush();
+    }
+
+    void attachRenderer(QLocalSocket *c, const QJsonObject &hello) {
+        // 版本声明两种写法都收：单个 proto（旧文档写法）或 proto_min/proto_max 区间
+        int cmin = hello.value("proto_min").toInt(0);
+        int cmax = hello.value("proto_max").toInt(0);
+        if (cmin <= 0 && cmax <= 0) {
+            const int p = hello.value("proto").toInt(0);
+            cmin = cmax = p;
+        }
+        if (cmin <= 0 || cmax <= 0) {
+            reply(c, badRequest("renderer.hello 需要 proto 或 proto_min/proto_max"));
+            return;
+        }
+        if (cmax < kProtoVersion || cmin > kProtoVersion) {
+            // 区间不交就拒绝注册：让宿主退回自己的兜底，好过用错版本画出一张错卡
+            reply(c, QJsonObject{{"status", "error"}, {"code", "proto"},
+                                 {"askd_proto", QJsonObject{{"min", kProtoMin}, {"max", kProtoMax},
+                                                            {"current", kProtoVersion}}},
+                                 {"note", QString::fromUtf8("协议区间没有交集，宿主应改用自身兜底渲染")}});
+            return;
+        }
+        qInfo().noquote() << "RENDERER hello" << hello.value("client").toString()
+                          << "c=" << quintptr(c) << "primary=" << quintptr(m_renderer.data());
+        if (m_renderer) {
+            // 单渲染器：先来的占着 primary，后来的被拒。两个宿主同时画同一张卡只会让人更迷惑。
+            reply(c, QJsonObject{{"status", "busy"},
+                                 {"holder", m_rendererInfo.value("client").toString()}});
+            return;
+        }
+
+        QJsonArray caps;
+        const QJsonArray want = hello.value("caps").toArray();
+        const QJsonArray mine = supportedCaps();
+        for (const auto &v : want) {
+            const QString s = v.toString();
+            if (mine.contains(s)) caps.append(s);
+        }
+        m_renderer = c;
+        m_rendererInfo = QJsonObject{{"client", hello.value("client").toString("unknown")},
+                                     {"version", hello.value("version").toString()},
+                                     {"pid", hello.value("pid").toInt(0)},
+                                     {"proto", kProtoVersion},
+                                     {"visible", hello.value("visible").toBool(true)},
+                                     {"caps", caps}};
+        m_rendererSeen.start();
+        c->write((dumps(QJsonObject{{"status", "ok"}, {"role", "primary"},
+                                    {"proto", kProtoVersion}, {"caps", caps},
+                                    {"askd_version", kAskdVersion},
+                                    {"askd_caps", mine}}) + "\n").toUtf8());
+        c->flush();
+        qInfo().noquote() << "RENDERER 注册" << m_rendererInfo.value("client").toString()
+                          << m_rendererInfo.value("version").toString()
+                          << "caps=" << caps.size();
+
+        connect(c, &QLocalSocket::readyRead, this, [this, c] {
+            while (c->canReadLine()) {
+                const QJsonObject m = QJsonDocument::fromJson(c->readLine()).object();
+                m_rendererSeen.restart();
+                const QString o = m.value("op").toString();
+                if (o == "renderer.ping") {
+                    c->write((dumps(QJsonObject{{"status", "ok"}, {"pong", true}}) + "\n").toUtf8());
+                    c->flush();
+                } else if (o == "renderer.answer") {
+                    applyRendererAnswer(m);
+                } else if (o == "renderer.cancel") {
+                    applyRendererCancel(m);
+                } else if (o == "renderer.bye") {
+                    rendererDrop("宿主主动注销");
+                }
+            }
+        });
+        connect(c, &QLocalSocket::disconnected, this, [this, c] {
+            if (m_renderer == c) rendererDrop("连接断开");
+        });
+    }
+
+    void rendererDrop(const QString &why) {
+        if (!m_renderer) return;
+        auto *s = m_renderer.data();
+        m_renderer = nullptr;
+        m_rendererInfo = QJsonObject();
+        qWarning().noquote() << "RENDERER 注销：" << why << "c=" << quintptr(s);
+        s->disconnect(this);
+        s->disconnectFromServer();
+        s->deleteLater();
+        // 宿主崩在答题中：这张卡人根本没看到。按文档口径作废票据并回 renderer_lost，
+        // 让模型知道"没问到人"，而不是给一个看起来像超时的结果。
+        if (m_cur && m_cur->rendererMode && !m_cur->finished) {
+            m_cur->dropped = true;
+            finish(m_cur, QJsonObject{{"status", "error"}, {"code", "renderer_lost"},
+                                      {"note", QString::fromUtf8("渲染器断开，卡片没有画出来；"
+                                                                 "这不是用户拒答，要问就重新问一次")},
+                                      {"elapsed_ms", double(m_cur->clock.elapsed())}});
+        }
+    }
+
+    void applyRendererCancel(const QJsonObject &m) {
+        if (!m_cur || m_cur->finished || !m_cur->rendererMode) return;
+        const QString tk = m.value("ticket").toString(m.value("id").toString());
+        if (!tk.isEmpty() && tk != m_cur->ticketId) return;
+        // 关掉卡片 ≠ 作答：不算同意也不算拒绝，票转待答箱，人还能从托盘补答
+        if (m_cur->timer) { m_cur->timer->stop(); }
+        QJsonObject o{{"status", "timeout"}, {"elapsed_ms", double(m_cur->clock.elapsed())}};
+        o["note"] = QString::fromUtf8("用户在宿主里关掉了卡片（%1），没有作答；票已转待答箱")
+                        .arg(m.value("reason").toString("dismiss"));
+        finish(m_cur, o);
+    }
+
+    void applyRendererAnswer(const QJsonObject &m) {
+        if (!m_cur || m_cur->finished || !m_cur->rendererMode) return;
+        const QString tk = m.value("ticket").toString(m.value("id").toString());
+        if (!tk.isEmpty() && tk != m_cur->ticketId) return;   // 过期或他人的回答，丢掉
+        // 宿主只回原始选择；作用域、去重、票据、审计都在 finish 里统一处理
+        const QJsonObject raw = m.value("raw").toObject(m);
+        const bool uns = raw.value("unsure").toBool(false);
+        const QString ev = raw.value("event").toString("answer");
+        QJsonObject a{{"status", "ok"},
+                      {"choice", uns ? QString() : raw.value("choice").toString()},
+                      {"picks", uns ? QJsonArray{} : raw.value("picks").toArray()},
+                      {"custom", raw.value("custom").toString()},
+                      {"values", raw.value("values").toObject()},
+                      {"unsure", uns}, {"via", "renderer"},
+                      {"path", QJsonArray{}}, {"leaf", ""},
+                      {"elapsed_ms", double(m_cur->windowClock.elapsed())},
+                      {"queue_ms", double(m_cur->clock.elapsed() - m_cur->windowClock.elapsed())},
+                      {"event", ev},
+                      {"reject_reason", raw.value("reject_reason").toString().left(300)},
+                      {"scope", uns ? QString("once") : raw.value("scope").toString()},
+                      {"remember", raw.value("remember").toBool(false)}};
+        if (m_cur->timer) { m_cur->timer->stop(); m_cur->timer->deleteLater(); m_cur->timer = nullptr; }
+        finish(m_cur, a);
+    }
+
 
     void reply(QLocalSocket *c, const QJsonObject &resp) {
         if (!c) return;
@@ -1554,6 +1721,33 @@ private:
         if (idle >= 180 && qEnvironmentVariableIsEmpty("ASK_IGNORE_IDLE")) eff = qMin(j->timeout_s, 20);
         j->timeout_s = eff;
 
+        // 宿主注册了渲染器：卡片交给它画，不拉起 askwin。
+        // 超时、票据、去重、策略全部复用同一套逻辑，区别只在"谁画这张卡"。
+        if (m_renderer && m_renderer->state() == QLocalSocket::ConnectedState) {
+            j->rendererMode = true;
+            j->windowClock.start();
+            rendererSend(QJsonObject{{"event", "ask"}, {"ticket", j->ticketId},
+                                     {"proto", kProtoVersion},
+                                     {"deadline_ms", double(j->timeout_s * 1000)},
+                                     {"payload", j->ask},
+                                     {"meta", QJsonObject{{"source", "askd"}}}});
+            j->timer = new QTimer(this);
+            j->timer->setSingleShot(true);
+            connect(j->timer, &QTimer::timeout, this, &Daemon::onTimeout);
+            j->timer->start((j->timeout_s + 3) * 1000);
+            if (auto *s = j->sock.data()) {
+                auto alive = j->alive;
+                connect(s, &QLocalSocket::disconnected, this, [this, j, alive] {
+                    if (!*alive || j->finished) return;
+                    j->callerGone = true;
+                    rendererSend(QJsonObject{{"event", "close"}, {"ticket", j->ticketId}});
+                    if (j->timer) j->timer->stop();
+                    finish(j, QJsonObject{{"status", "timeout"}});
+                });
+            }
+            return;
+        }
+
         QStringList args{askPath, j->tmp->path() + "/answer.json", "--timeout", QString::number(qMax(1, j->timeout_s - 2))};
         if (qgetenv("ASK_SELFTEST") == "1") args << "--selftest";
         const QString shot = qEnvironmentVariable("ASK_SHOT");
@@ -1644,6 +1838,13 @@ private:
     QQueue<Job *> m_queue;
     Job *m_cur = nullptr;
     QHash<QString, QJsonObject> m_session;   // 会话级授权，进程内有效
+
+    // 渲染器：宿主（Baozi 之类）注册之后，卡片交给宿主自己的窗口画，
+    // 不再拉起 askwin。这是"一个引擎、多种外观"，不是第二套实现。
+    QPointer<QLocalSocket> m_renderer;
+    QJsonObject m_rendererInfo;   // client / version / caps / proto
+    QElapsedTimer m_rendererSeen; // 最近一次收到渲染器报文
+    QTimer *m_rendererWatch = nullptr;
 };
 
 // ---------- MCP（stdio） ----------

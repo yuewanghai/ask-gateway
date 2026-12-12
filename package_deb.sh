@@ -10,7 +10,7 @@
 #     ~/.config/systemd/user/ 以便在无法 sudo 的机器上也能开机自启。
 set -eu
 
-VER="0.9.10"
+VER="0.9.11"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ICONDIR="${ICONDIR:-/tmp/asicon}"
 ROOT="/tmp/askdeb/ask-gateway"
@@ -40,6 +40,9 @@ if [ -f "$DIR/SKILL.md" ]; then
 fi
 if [ -f "$DIR/CLI.md" ]; then
     install -m 644 "$DIR/CLI.md" "$ROOT/usr/share/ask-gateway/CLI.md"
+fi
+if [ -f "$DIR/docs/RENDERER.md" ]; then
+    install -m 644 "$DIR/docs/RENDERER.md" "$ROOT/usr/share/ask-gateway/RENDERER.md"
 fi
 install -m 644 "$DIR/io.github.yuewanghai.askgateway.metainfo.xml" \
     "$ROOT/usr/share/metainfo/io.github.yuewanghai.askgateway.metainfo.xml"
