@@ -1,0 +1,7 @@
+{
+  "headline": "静默时段回归：默认兜底要不要交底",
+  "key": "t.quiet",
+  "mode": "text",
+  "timeout_s": 5,
+  "default": "继续"
+}

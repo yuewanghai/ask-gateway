@@ -1,0 +1,16 @@
+{
+  "headline": "不确定回归：选哪个方案",
+  "key": "t.unsure",
+  "mode": "choice",
+  "level": "L1",
+  "timeout_s": 20,
+  "blocks": [
+    {
+      "type": "choice_cards",
+      "items": [
+        { "id": "a", "label": "方案 A", "consequence": "改得快，细节少" },
+        { "id": "b", "label": "方案 B", "consequence": "慢一点，边界清楚", "recommended": true }
+      ]
+    }
+  ]
+}

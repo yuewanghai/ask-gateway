@@ -1,0 +1,16 @@
+{
+  "headline": "L3 回归：按住确认",
+  "key": "t.l3",
+  "mode": "choice",
+  "level": "L3",
+  "timeout_s": 25,
+  "why": "这条动作不可撤回，所以要按住确认",
+  "blocks": [
+    {
+      "type": "choice_cards",
+      "items": [
+        { "id": "go", "label": "执行", "consequence": "删除旧构建产物" }
+      ]
+    }
+  ]
+}

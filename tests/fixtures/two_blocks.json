@@ -1,0 +1,20 @@
+{
+  "headline": "同类块回归：两个前提块",
+  "mode": "mixed",
+  "timeout_s": 20,
+  "blocks": [
+    {
+      "type": "assumptions",
+      "items": [
+        { "text": "第一条前提" },
+        { "text": "第二条前提" }
+      ]
+    },
+    {
+      "type": "assumptions",
+      "items": [
+        { "text": "另一组的第一条" }
+      ]
+    }
+  ]
+}

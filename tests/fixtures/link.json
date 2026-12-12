@@ -1,0 +1,11 @@
+{
+  "headline": "外链回归：点链接不该把窗口带走",
+  "mode": "text",
+  "timeout_s": 8,
+  "blocks": [
+    {
+      "type": "markdown",
+      "text": "参考文档在这里：[Example Domain](https://example.com/path)。点开它应该由系统浏览器接手，提问窗留在原地。"
+    }
+  ]
+}

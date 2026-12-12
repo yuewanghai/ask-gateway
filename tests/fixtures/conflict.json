@@ -1,0 +1,7 @@
+{
+  "headline": "冲突误报回归：同一个 key 再问一次",
+  "key": "t.conf",
+  "mode": "text",
+  "timeout_s": 5,
+  "detail": "待答箱里那条旧票当时已按 default 放行，不该再弹「会覆盖它们」。"
+}

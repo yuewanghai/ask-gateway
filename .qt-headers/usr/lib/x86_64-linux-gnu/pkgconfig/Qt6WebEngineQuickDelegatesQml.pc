@@ -1,0 +1,12 @@
+prefix=/usr
+exec_prefix=${prefix}
+bindir=${prefix}/lib/qt6/bin
+libexecdir=${prefix}/lib/qt6/libexec
+libdir=${prefix}/lib/x86_64-linux-gnu
+includedir=${prefix}/include/x86_64-linux-gnu/qt6
+
+Name: Qt6 WebEngineQuickDelegatesQml
+Description: Qt WebEngineQuickDelegatesQml module
+Version: 6.8.0
+Libs: -L${libdir} -lQt6WebEngineQuickDelegatesQml
+Cflags:  -DQT_WEBENGINEQUICKDELEGATESQML_LIB

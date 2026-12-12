@@ -1,0 +1,13 @@
+prefix=/usr
+exec_prefix=${prefix}
+bindir=${prefix}/lib/qt6/bin
+libexecdir=${prefix}/lib/qt6/libexec
+libdir=${prefix}/lib/x86_64-linux-gnu
+includedir=${prefix}/include/x86_64-linux-gnu/qt6
+
+Name: Qt6 WebEngineCore
+Description: Qt WebEngineCore module
+Version: 6.8.0
+Libs: -L${libdir} -lQt6WebEngineCore
+Cflags: -I${includedir}/QtWebEngineCore -I${includedir} -DQT_WEBENGINECORE_LIB
+Requires: Qt6Core Qt6Gui Qt6Network Qt6Quick Qt6WebChannel Qt6Positioning

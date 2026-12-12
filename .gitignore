@@ -1,0 +1,12 @@
+# 构建产物：源码仓库不装二进制
+/askd
+/askwin
+/asktray
+*.deb
+*.moc
+moc_*.cpp
+*.o
+# 运行期残留
+/_e2e_work/
+*.log
+*.err
