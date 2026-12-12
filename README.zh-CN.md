@@ -14,6 +14,8 @@ agent ──MCP/CLI──▶ askd ──▶ askwin（弹窗）──▶ 答案
                     └────▶ asktray（待办、备忘录、审计）
 ```
 
+![Ask：两条路都能到终点时，把取舍摆出来](docs/screenshots/01-choice.png)
+
 ## 三个程序
 
 | 程序 | 职责 |
@@ -111,6 +113,17 @@ askd --mcp                         # 给 Agent 宿主用的 stdio MCP server
 - 仓库里的 `install.sh` 仍按原来的单仓布局（`tools/askd/...`）写路径；独立克隆请用 `build.sh` + `package_deb.sh`。
 - 没有移动端，没有云端看板，没有多审批人会签。这些是有意不做，不是待办。
 
+## 姊妹项目
+
+- **[Baozi](https://github.com/yuewanghai/baozi)** —— ACP 桌面会话窗。它把“选哪个”
+  的问题交给这里，把“能不能”的问题（权限）留在自己窗口里弹。两个项目都是 MIT。
+
+## 链接
+
+- 仓库：https://github.com/yuewanghai/ask-gateway
+- 问题反馈：https://github.com/yuewanghai/ask-gateway/issues
+- 截图：`docs/screenshots/`
+
 ## 许可
 
-暂未选择许可证，按默认即保留所有权利。若要复用，请先开 issue，我们再定一个。
+MIT，见 [LICENSE](LICENSE)。Copyright (c) 2026 yuewanghai。

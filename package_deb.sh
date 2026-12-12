@@ -26,12 +26,15 @@ done
 
 rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/bin" "$ROOT/usr/lib/ask-gateway" \
-         "$ROOT/usr/share/applications" "$ROOT/usr/lib/systemd/user"
+         "$ROOT/usr/share/applications" "$ROOT/usr/share/metainfo" \
+         "$ROOT/usr/lib/systemd/user"
 
 install -m 755 "$DIR/askd"   "$ROOT/usr/bin/askd"
 install -m 755 "$DIR/askwin" "$ROOT/usr/bin/askwin"
 install -m 755 "$DIR/asktray" "$ROOT/usr/bin/asktray"
 install -m 644 "$DIR/qwebchannel.js" "$ROOT/usr/lib/ask-gateway/qwebchannel.js"
+install -m 644 "$DIR/io.github.yuewanghai.askgateway.metainfo.xml" \
+    "$ROOT/usr/share/metainfo/io.github.yuewanghai.askgateway.metainfo.xml"
 
 # 体积优先：三个都是动态链接，strip 不影响运行
 for b in askd askwin asktray; do
@@ -115,8 +118,10 @@ Section: utils
 Priority: optional
 Architecture: amd64
 Depends: libqt6core6 | libqt6core6t64, libqt6gui6 | libqt6gui6t64, libqt6widgets6 | libqt6widgets6t64, libqt6network6 | libqt6network6t64, libqt6webenginewidgets6 | libqt6webenginewidgets6t64, libqt6webenginecore6 | libqt6webenginecore6t64, libqt6webchannel6 | libqt6webchannel6t64, libx11-6, libxss1
+Suggests: baozi
 Installed-Size: ${SIZE}
-Maintainer: yuewanghai <yuewanghai@local>
+Homepage: https://github.com/yuewanghai/ask-gateway
+Maintainer: yuewanghai <yuewanghai@users.noreply.github.com>
 Description: Ask - desktop decision gateway
  askd is a local daemon that turns "the agent needs a human decision"
  into a desktop dialog, a tray entry and a pending inbox, so an agent

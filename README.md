@@ -14,6 +14,8 @@ agent ──MCP/CLI──▶ askd ──▶ askwin (dialog)  ──▶ answer
                     └────▶ asktray (inbox, memo, audit)
 ```
 
+![Ask: two roads to the same place, put the trade-off on the table](docs/screenshots/01-choice.png)
+
 ## Components
 
 | Binary | Role |
@@ -111,6 +113,18 @@ A minimal request:
 - `install.sh` in this repo still assumes the original monorepo layout (`tools/askd/...`); for a standalone clone, use `build.sh` + `package_deb.sh`.
 - No mobile client, no cloud dashboard, no multi-approver sign-off. Those are deliberate omissions, not backlog.
 
+## Related project
+
+- **[Baozi](https://github.com/yuewanghai/baozi)** — the ACP desktop client. It sends
+  questions of the *which one* kind here, and keeps *may I* questions (permissions)
+  in its own window. Both are MIT.
+
+## Links
+
+- Repository: https://github.com/yuewanghai/ask-gateway
+- Issues: https://github.com/yuewanghai/ask-gateway/issues
+- Screenshots: `docs/screenshots/`
+
 ## License
 
-No license file yet, which means all rights reserved by default. If you want to reuse this, open an issue and we will pick one.
+MIT — see [LICENSE](LICENSE). Copyright (c) 2026 yuewanghai.

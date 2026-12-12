@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.yuewanghai.askgateway</id>
+  <name>Ask</name>
+  <summary>Put questions that need a human decision onto the desktop</summary>
+  <summary xml:lang="zh-CN">把需要人拍板的决定弹到桌面上</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <description>
+    <p>
+      Ask is a local decision gateway for AI agents. When an agent hits a point that
+      needs a human — which of two approaches, whether to overwrite a file, whether
+      to spend the money — Ask puts it in a real desktop dialog with a time bar, and
+      keeps a tray inbox for the questions nobody answered yet.
+    </p>
+    <p xml:lang="zh-CN">
+      Ask 是给 AI Agent 用的本机决策网关。Agent 撞上需要人定的地方——两条路选哪条、
+      这份文件要不要覆盖、这笔钱该不该花——Ask 把它变成一个真正的桌面弹窗，带时间条，
+      并且给没人回答的问题留一个托盘待办。
+    </p>
+    <p>
+      Scope has exactly two values, once and this-task, and neither writes a
+      permanent rule. Permissions and credentials never go through Ask: it asks
+      "which one", not "may I".
+    </p>
+    <p xml:lang="zh-CN">
+      作用域只有两档：仅这一次、本任务内不再问，都不写永久规则。权限和账号密码从不走
+      Ask——它问的是“选哪个”，不是“能不能”。
+    </p>
+  </description>
+
+  <launchable type="desktop-id">ask-gateway.desktop</launchable>
+
+  <url type="homepage">https://github.com/yuewanghai/ask-gateway</url>
+  <url type="bugtracker">https://github.com/yuewanghai/ask-gateway/issues</url>
+  <url type="vcs-browser">https://github.com/yuewanghai/ask-gateway</url>
+
+  <developer id="io.github.yuewanghai">
+    <name>yuewanghai</name>
+  </developer>
+
+  <categories>
+    <category>Utility</category>
+    <category>Development</category>
+  </categories>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/yuewanghai/ask-gateway/main/docs/screenshots/01-choice.png</image>
+      <caption>两条路都能到终点时，把取舍摆出来让人拍板</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/yuewanghai/ask-gateway/main/docs/screenshots/02-text.png</image>
+      <caption>需要一句话回答时，预填默认值，确认即可</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/yuewanghai/ask-gateway/main/docs/screenshots/03-l3.png</image>
+      <caption>不可撤回的动作要求按住 1.2 秒确认</caption>
+    </screenshot>
+  </screenshots>
+
+  <releases>
+    <release version="0.9.8" date="2026-12-12">
+      <description>
+        <p>Scope narrowed to two; undo clears dedup; tray memos revocable one by one.</p>
+        <p xml:lang="zh-CN">作用域收敛为两档；撤销连带清去重；托盘备忘录可逐条撤回。</p>
+      </description>
+    </release>
+  </releases>
+
+  <content_rating type="oars-1.1"/>
+</component>
