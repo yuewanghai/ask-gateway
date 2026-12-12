@@ -42,7 +42,7 @@ static QString g_self;
 // 版本与协议声明：宿主注册前读 health 判断能不能对接。
 // 版本号只回答"能不能连"，caps 回答"能画什么、能做什么"；
 // 宿主拿 proto 与本机的区间取交集，为空就退回自己的兜底渲染。
-static const char *kAskdVersion = "0.9.11";
+static const char *kAskdVersion = "0.9.12";
 static const int kProtoVersion = 1;
 static const char *kProtoMin = "1";
 static const char *kProtoMax = "1";
@@ -2367,6 +2367,18 @@ int main(int argc, char **argv) {
                                    .arg(hh.value("idle_s").toInt())
                              : QString("socket 不通：" + g_sock));
         chk("socket", !up ? false : QFile::exists(g_sock), g_sock);
+        // 3.5) 渲染器：托管画卡的宿主管道。没人注册是常态，不判失败。
+        {
+            const QJsonObject rv = hh.value("renderer").toObject();
+            chk("renderer", true,
+                rv.isEmpty() ? QString("没有宿主注册，卡片仍由 askwin 画")
+                             : QString("%1 pid %2，v%3，proto %4，caps %5 项")
+                                   .arg(rv.value("client").toString())
+                                   .arg(rv.value("pid").toInt())
+                                   .arg(rv.value("version").toString())
+                                   .arg(rv.value("proto").toInt())
+                                   .arg(rv.value("caps").toArray().size()));
+        }
         // 4) 目录可写
         for (const QString &d : {dataDir(), QFileInfo(policyPath()).absolutePath()}) {
             QFileInfo fi(d);
