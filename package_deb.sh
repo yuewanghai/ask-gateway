@@ -10,7 +10,7 @@
 #     ~/.config/systemd/user/ 以便在无法 sudo 的机器上也能开机自启。
 set -eu
 
-VER="0.9.9"
+VER="0.9.10"
 DIR="$(cd "$(dirname "$0")" && pwd)"
 ICONDIR="${ICONDIR:-/tmp/asicon}"
 ROOT="/tmp/askdeb/ask-gateway"
@@ -27,12 +27,20 @@ done
 rm -rf "$ROOT"
 mkdir -p "$ROOT/DEBIAN" "$ROOT/usr/bin" "$ROOT/usr/lib/ask-gateway" \
          "$ROOT/usr/share/applications" "$ROOT/usr/share/metainfo" \
+         "$ROOT/usr/share/ask-gateway" \
          "$ROOT/usr/lib/systemd/user"
 
 install -m 755 "$DIR/askd"   "$ROOT/usr/bin/askd"
 install -m 755 "$DIR/askwin" "$ROOT/usr/bin/askwin"
 install -m 755 "$DIR/asktray" "$ROOT/usr/bin/asktray"
 install -m 644 "$DIR/qwebchannel.js" "$ROOT/usr/lib/ask-gateway/qwebchannel.js"
+# 技能文档随包走：避免三份 SKILL.md 各自漂移，也避免源码树与安装版描述不一致
+if [ -f "$DIR/SKILL.md" ]; then
+    install -m 644 "$DIR/SKILL.md" "$ROOT/usr/share/ask-gateway/SKILL.md"
+fi
+if [ -f "$DIR/CLI.md" ]; then
+    install -m 644 "$DIR/CLI.md" "$ROOT/usr/share/ask-gateway/CLI.md"
+fi
 install -m 644 "$DIR/io.github.yuewanghai.askgateway.metainfo.xml" \
     "$ROOT/usr/share/metainfo/io.github.yuewanghai.askgateway.metainfo.xml"
 
@@ -72,7 +80,7 @@ PartOf=graphical-session.target
 [Service]
 Type=simple
 ExecStart=/usr/bin/askd --daemon
-Restart=on-failure
+Restart=always
 RestartSec=2
 StartLimitBurst=5
 Environment=DISPLAY=:0
@@ -104,6 +112,29 @@ cat > "$ROOT/DEBIAN/postinst" <<'POSTINST'
 set -e
 if command -v gtk-update-icon-cache >/dev/null 2>&1; then
   gtk-update-icon-cache -q -t -f /usr/share/icons/hicolor 2>/dev/null || true
+fi
+
+# 升级后必须让新二进制接管：dpkg 只换文件，老进程还挂着被删除的 inode，
+# 于是模型拿到新版 tools/list 说明、背后却是上一版实现。
+# postinst 以 root 运行，不能直接 systemctl --user，要切回触发安装的那个用户。
+TU=""
+if [ -n "${PKEXEC_UID:-}" ]; then TU="$(id -un "$PKEXEC_UID" 2>/dev/null || true)"; fi
+if [ -z "$TU" ] && [ -n "${SUDO_USER:-}" ]; then TU="$SUDO_USER"; fi
+if [ -z "$TU" ] || [ "$TU" = "root" ]; then
+  TU="$(stat -c %U /run/user/*/ 2>/dev/null | grep -v '^root$' | head -1 || true)"
+fi
+
+if [ -n "$TU" ] && [ "$TU" != "root" ]; then
+  TUID="$(id -u "$TU" 2>/dev/null || true)"
+  RT="/run/user/$TUID"
+  if [ -n "$TUID" ] && [ -d "$RT" ]; then
+    ASCMD='export XDG_RUNTIME_DIR='"$RT"' DBUS_SESSION_BUS_ADDRESS=unix:path='"$RT"'/bus; systemctl --user daemon-reload; systemctl --user try-restart askd.service; systemctl --user try-restart asktray.service'
+    if command -v runuser >/dev/null 2>&1; then
+      runuser -u "$TU" -- /bin/sh -c "$ASCMD" >/dev/null 2>&1 || true
+    else
+      su -s /bin/sh -c "$ASCMD" - "$TU" >/dev/null 2>&1 || true
+    fi
+  fi
 fi
 exit 0
 POSTINST

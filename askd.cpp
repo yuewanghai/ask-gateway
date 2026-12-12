@@ -39,6 +39,14 @@
 static QString g_sock;
 static QString g_self;
 
+// 版本与协议声明：宿主注册前读 health 判断能不能对接。
+// 版本号只回答"能不能连"，caps 回答"能画什么、能做什么"；
+// 宿主拿 proto 与本机的区间取交集，为空就退回自己的兜底渲染。
+static const char *kAskdVersion = "0.9.10";
+static const int kProtoVersion = 1;
+static const char *kProtoMin = "1";
+static const char *kProtoMax = "1";
+
 static QString defaultSock() {
     // 跟随 XDG_RUNTIME_DIR：不同桌面/容器里 runtime dir 未必是 /run/user/<uid>，
     // 写死这个路径会让客户端和服务端各连各的。没有该变量时才回落到 uid。
@@ -1102,6 +1110,11 @@ private slots:
                 {"guard_allow", guardAllowList().size()},
                 {"session_rules", m_session.size()},
                 {"socket", m_sock},
+                {"version", kAskdVersion},
+                {"proto", QJsonObject{{"min", kProtoMin}, {"max", kProtoMax},
+                                      {"current", kProtoVersion}}},
+                {"caps", QJsonArray{"ask", "ticket", "await", "policy", "deny",
+                                    "notify", "guard", "pending"}},
                 {"askwin", askwinPath()},
                 {"askwin_exists", QFile::exists(askwinPath())}}}};
         } else if (op == "pending" || op == "tickets") {
@@ -1742,7 +1755,7 @@ static QJsonObject toolSchemas() {
     };
     // 权限/提权不归 Ask：Ask 只用来问"要做什么、选哪个"，授权一律走 Baozi 的权限卡。
     // 两边混在一张卡里，用户会以为自己已经批了管理员权限，实际只是选了个选项。
-    add("ask", "只用于让用户在几个做法之间做选择（删哪些、保留哪些、用哪种方案）。权限、提权、sudo/管理员密码这类授权不要用本工具问——那是 Baozi 权限卡的事，问了也换不来权限。向用户弹结构化提问并等待作答；超时进待答箱并返回 status=timeout + ticket。status=denied 表示被本地拒绝清单拦下，别再问。status=unsure 表示用户点了「我不确定，你去查」：这不是一个选择，choice 为空，别把空值当成同意——自己查证后再问或缩小范围。", QJsonObject{
+    add("ask", "把需要人拍板的事交给用户，两条都成立就该用：答案会改变你下一步做什么；答案只有用户知道。它不只管文件和方案——用户说「想出去旅游但没定去哪」，就该问他几天、预算、想安静还是想热闹，用 choice_cards 或 form 收窄方向，而不是自己在正文里罗列一串问题让他手打回复。反过来，用户已经点明要什么、或你能查能算的，别开窗。在 ACP 桌面客户端里尤其如此：你内置的提问在那里只会变成纯文本，输入框就在用户眼前，正文里写「选项 A/B/C」只会逼他自己编号——这时候先搜到本工具再调用它。权限、提权、sudo/管理员密码这类授权不要用本工具问——那是 Baozi 权限卡的事，问了也换不来权限。向用户弹结构化提问并等待作答；超时进待答箱并返回 status=timeout + ticket。status=denied 表示被本地拒绝清单拦下，别再问。status=unsure 表示用户点了「我不确定，你去查」：这不是一个选择，choice 为空，别把空值当成同意——自己查证后再问或缩小范围。", QJsonObject{
         {"type", "object"},
         {"properties", QJsonObject{
             {"headline", QJsonObject{{"type", "string"}}},
@@ -1942,6 +1955,15 @@ int main(int argc, char **argv) {
     if (args.contains("--mcp")) return runMcp();
 
     if (args.contains("--send")) {
+        // 0.9.10 起 CLI 形态降级为兜底：仅当调用方显式声明来源时才接受。
+        // 目的不是安全边界，而是让「在 shell 里顺手调 askd」不再是默认路径——
+        // 模型看到文档里没有这个写法，就会走 MCP 工具通道。
+        if (qEnvironmentVariableIsEmpty("ASK_ORIGIN")) {
+            std::cerr << "{\"status\":\"error\",\"code\":\"no_origin\",\"error\":\"CLI 形态仅作兜底："
+                         "宿主支持 MCP 时请调用 ask 工具；确实要用命令行，设置 ASK_ORIGIN=cli\"}"
+                      << std::endl;
+            return 6;
+        }
         const QString req = args.value(args.indexOf("--send") + 1);
         bool ok = false;
         const QByteArray raw = readReqBody(req, &ok);

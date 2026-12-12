@@ -74,6 +74,7 @@ def ask_via_askd(req, timeout_s):
             [agw, "--send", "-"],
             input=json.dumps(req, ensure_ascii=False),
             capture_output=True, text=True, timeout=timeout_s + 30,
+            env=dict(os.environ, ASK_ORIGIN="cli"),
         )
     except subprocess.TimeoutExpired:
         return None, "askd-timeout"

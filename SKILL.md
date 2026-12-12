@@ -1,79 +1,44 @@
 ---
 name: ask-gateway
-description: 需要用户拍板、在几个方案里选一个、确认高风险或不可逆操作、补充偏好与验收标准时，在用户桌面上弹出结构化提问卡并取回答案。凡是"要不要、选哪个、确认一下、按哪种口径"这类必须由人定的决策，优先用它，而不是把问题埋在正文里等一句回复。仅在本机有可用桌面会话与 askd 时生效，云主机、无头容器、SSH 远端不可用。
+description: 需要用户拍板时，在用户桌面上弹出结构化提问卡并取回答案：在几个方案里选一个、确认方向性取舍与不可逆的方案选择、补充偏好与验收标准，也包括开放偏好需要收窄——用户只说"想旅游但没定去哪"时，把几天、预算、想安静还是热闹问成结构化提问，而不是在正文里列一串问题。凡是"要不要、选哪个、确认一下、按哪种口径、往哪个方向"这类只能由人定的判断，优先用它；正文里写"选项 A/B/C"让用户手打编号，是最差的替代。只问"做什么、怎么取舍"，不问"能不能动手"：删除与覆盖、读取隐私目录、联网、执行命令这类授权走宿主自己的权限卡，不要用本工具。仅在本机有可用桌面会话与 askd 时生效，云主机、无头容器、SSH 远端不可用。
 ---
 
 # ask-gateway
 
 本地常驻宿主 `askd`（Qt C++，单二进制三角色：`--daemon` / `--send` / `--ask`，另有 `--mcp` / `--health`）负责弹窗与回传，答案以 JSON 返回。
 
-## 第一步：定位与自检，不通就退
+## 第一步：确认通道，不通就退
 
-```bash
-AGW=$(command -v askd 2>/dev/null)      # PATH 里有就用它
-[ -x "$AGW" ] || AGW="/home/yuewanghai/Documents/Voice stack/work/vs300/tools/ask-gateway/askd"
-[ -x "$AGW" ] || { echo "本机没有 askd，退回正文提问"; exit 0; }
-"$AGW" --health                          # 期望 {"status":"ok",...,"askwin_exists":true}
-```
-
-- 同目录应有 `askwin`（由 askd 拉起，不要直调）与可选 `asktray`。
-- 需要 `DISPLAY` 且是真实桌面会话。云主机、无头容器、SSH 远端不下发这个能力，直接退回正文提问。
-- `systemctl --user is-active askd.service` 可查常驻宿主；`systemd --user` 不可用（如云主机）时跳过这一项，改用 `--ask` 一次性拉起。
+- 宿主已注册 MCP 服务器：直接调 `health`（或任一工具）。返回 `status:"ok"` 即通。
+- 没有 MCP、只有 shell：`ASK_ORIGIN=cli askd --health`，返回 ok 才继续。没有 `askd` 或没有真实桌面会话，退回正文提问。
+- 需要 `DISPLAY` 且是真实桌面会话。云主机、无头容器、SSH 远端不下发这个能力。
+- 一次只弹一个问题。要连问就等上一个回答后再发下一个，不要并发多个请求。
 - `--health` 不通或 `askwin_exists:false`，说明宿主没起来或二进制缺失。退回正文提问，不要反复重试。
-- 一次只弹一个问题。要连问就等上一个回答后再发下一个，不要并发多个 `--ask`。
 
-## 三种调用方式
+## 调用方式：MCP 工具（默认）
 
-**1）MCP 工具**（客户端已注册 `ask-gateway` 时最省事）：`ask` / `await_ticket` / `notify` / `tickets` / `pending` / `answer_ticket` / `policy` / `deny` / `health`。`ask` 支持 `why` / `impact` / `reversible` / `session` / `linger_s`；`answer_ticket` 支持 `event=reject` + `reject_reason` + `scope`；`deny` 有 `list` / `add` / `del` 三个动作。
+客户端已注册 `ask-gateway` 时，用工具而不是命令行：`ask` / `await_ticket` / `notify` / `tickets` / `pending` / `answer_ticket` / `policy` / `deny` / `health`。`ask` 支持 `why` / `impact` / `reversible` / `session` / `linger_s`；`answer_ticket` 支持 `event=reject` + `reject_reason` + `scope`；`deny` 有 `list` / `add` / `del` 三个动作。
 
-MCP 配置里的 `command` 必须填**本机** `command -v askd` 的结果：deb 装出来是 `/usr/bin/askd`，从源码目录跑就是那个目录下的 `askd`。别照抄别人机器上的 `/home/xxx/.local/bin/askd`——那条路径只在那台机器上成立。`socket` 路径同理：由 `askd` 自己按 `XDG_RUNTIME_DIR` 算（没有该变量才回落 `/run/user/<uid>/askd.sock`），**不是**写死 1000；要确认就打 `askd --health` 看 `health.socket` 字段，别自己拼。
+MCP 配置里的 `command` 必须填**本机** `command -v askd` 的结果：deb 装出来是 `/usr/bin/askd`，从源码目录跑就是那个目录下的 `askd`。别照抄别人机器上的路径。`socket` 路径由 `askd` 按 `XDG_RUNTIME_DIR` 自己算，要确认就调 `health` 看 `socket` 字段，别自己拼。
 
-**2）`--send`：走常驻 daemon（首选 CLI 方式）**
+工具列表里没看到 `ask` 就先 `tool_search` 找一次。确实没有这个工具，才退回正文提问。
 
-```bash
-"$AGW" --send - <<'JSON'
-{"headline":"选哪条路","detail":"一句话背景与代价","mode":"choice","timeout_s":120,
- "blocks":[{"type":"choice_cards","items":[
-   {"id":"keep","label":"保留现状","consequence":"不动代码，继续下一项","recommended":true},
-   {"id":"ext","label":"扩范围","consequence":"多一轮编译与验证"}]}]}
-JSON
-```
+**不要用 shell 绕**：`askd --send` / `askd --ask` 是宿主集成和排障用的底层形态。0.9.10 起 `--send` 需要显式声明来源（环境变量 `ASK_ORIGIN`），直接调会返回 `code:"no_origin"`。命令行参数、退出码、`--linger`、`--await` 的细节写在随包的 `CLI.md`（`/usr/share/ask-gateway/CLI.md`），只有宿主明确没有 MCP 通道时才需要看。
 
-走 socket 发给 daemon，多个请求在 daemon 内排队串行，不会同时弹两个窗。daemon 未运行返回退出码 4。
-
-**加 `--linger` 才算真的问到人**：`--send req.json --linger 180` 在窗口到点没人答时**不立刻返回**，而是继续等这张票（用户可能正在待答箱里补答）。人答了就把答案当本次结果返回（`via:"pending"`，附带 `initial:"timeout"`）；等满才回 `status=timeout`。默认 0，即到点就返回——省时间，但意味着这条问题可能永远没人接。想在同一轮里拿到人的决定，就带上它，值取你能接受的一轮总时长。
-
-**3）`--ask`：本进程自己拉起 `askwin`**
-
-```bash
-"$AGW" --ask /tmp/req.json      # 也支持 --ask - 从 stdin 读第一个完整 JSON
-```
-
-不依赖 daemon，适合一次性调试或 daemon 没起的时候。代价是每次一个新进程，而且**不走策略、去重、票据、会话授权**——同一个决策点会重复问。它仍然过拒绝清单和内置守卫（破坏性命令照样被拦），所以不会因为 daemon 挂了就多出一条"什么都能问"的旁路。
-
-注意：`--ask` 不生成票据，也就没有"超时后回头接答案"这回事。带 `--linger` 的 `--ask` 会自动改走 daemon（只有守护会开票）。
-
-**超时之后，把答案接回来**（这是待答箱存在的意义）
-
-```bash
-"$AGW" --await <票据id> --timeout 600    # 只轮询，不重开窗；用户从待答箱答了立刻返回
-```
+**超时之后把答案接回来**：MCP 里是 `await_ticket(id, timeout_s)`。`ask` 带 `linger_s` 时窗口到点不会立刻返回，会继续等这张票（用户可能正在待答箱里补答）；人答了就把答案当本次结果返回，`via:"pending"`，附带 `initial:"timeout"`。
 
 - `status=ok` + `via:"pending"`：这就是用户的答案，接着往下做。
-- `status=unsure`：他点了「我不确定」，这不是同意，别拿空 choice 当默认项。
-- `status=gone`：票被作废/过期了，用户没答。别当成同意，要接着做就重新问一次。
-- `status=timeout`：等满还没答，票还在箱里，可以稍后再 await 一次。
-- 退出码与 `--send` 一致：`0` ok、`2` unsure/非法、`3` 等满、`4` 宿主没起。
+- `status=unsure`：点了「我不确定」，这不是同意，别拿空 choice 当默认项。
+- `status=gone`：票被作废或过期，用户没答。别当成同意。
+- `status=timeout`：等满还没答，票还在箱里，可以稍后再 await。
 
-MCP 侧对应 `ask` 的 `linger_s` 与 `await_ticket(id, timeout_s)`。**硬约定：拿到 `status=timeout` + `ticket` 之后，要么已经用过 `linger_s`，要么就 `await_ticket` 它**；直接丢掉票等于把问题扔了，用户之后在待答箱里答的那个答案没有任何人接——那才是真的白问。
+**硬约定**：拿到 `status=timeout` + `ticket` 之后，要么已经用过 `linger_s`，要么就 `await_ticket` 它。直接丢掉票等于把问题扔了，用户之后在待答箱里答的那个答案没有任何人接。
 
-三种方式的标准输出都是答案 JSON，写到 stdout，一行：
+**返回值**：`status` 取 `ok` / `unsure` / `timeout` / `gone` / `denied`，配合 `choice` / `picks` / `custom` / `ticket` / `reject_reason`。标准输出是一行 JSON：
 
 ```json
 {"status":"ok","choice":"keep","picks":[],"custom":"","unsure":false,"via":"pick","elapsed_ms":8123,"ts":"1796678906"}
 ```
-
-**退出码**：`0` 正常（status=ok）；`2` 请求非法（headline 缺失、字段越界等，stderr 会说明原因）；`3` 超时、重复、票据已作废或非 ok；`4` `--send` 时 daemon 未运行；**`5` 被本地拒绝清单拦下**（`status=denied`，见"拒绝清单"）。
 
 ## 请求字段
 
@@ -293,7 +258,19 @@ Ask 不只是表单。选哪个方案、哪种写法更稳，模型通常有判�
 
 ## 边界：权限不走 Ask
 
-**权限问题不要用 Ask 问，直接走 Agent 自己的权限流程。**"能不能删这个目录""允不允许联网""要不要真的执行 rm -rf"这类是 ACP 权限闭环的事（`session/request_permission`），由代理转给 Baozi 的权限卡处理。区别不在"有没有清单"，而在**谁握着执行**：权限是一次授权闭环——要在动手前拦得住、事后撤得回、能沉淀成本会话的规则；Ask 只把答案交回去，拦和撤都不在它手上。
+**一句话判定：答案会影响"做什么、怎么取舍"→ Ask；答案只是"准不准动手"→ 宿主的权限卡。**
+
+权限问题不要用 Ask 问，直接走 Agent 自己的权限流程。"能不能删这个目录""允不允许联网""要不要真的执行 rm -rf""能不能读 ~/.ssh"这类是 ACP 权限闭环的事（`session/request_permission`），由代理转给宿主的权限卡处理。区别不在"有没有清单"，而在**谁握着执行**：权限是一次授权闭环——要在动手前拦得住、事后撤得回、能沉淀成本会话的规则；Ask 只把答案交回去，拦和撤都不在它手上。
+
+三个容易混淆的例子，看清方向：
+
+- 「把 README 重写成三节」→ Ask（问的是**要不要这么做、按哪种结构**）。
+- 「删掉 build/ 目录」→ 权限卡（问的是**准不准碰这些文件**）。
+- 「把日志发到上游做分析」→ 权限卡（问的是**准不准把数据送出去**），不是 Ask。
+
+判定维度是三轴，不是两轴：**不可逆 / 越出信任边界 / 改变方案走向**。前两条命中任何一条，就升级给权限卡，不管它看起来多像"设计问题"——被覆盖的文件和已经外发的密码收不回来，而 Ask 的答案下一轮还能改。只有第三条（不影响可逆性、不碰机密）才是 Ask 的地盘。
+
+"我在设计的产品"这个锚点太主观，换成可判定的：**影响是否落在当前工作目录及其构建产物之内**。落在外面的，先问权限。
 
 - 不要用 Ask 变相要授权：不要写"是否允许我执行 xxx"这种 headline，也不要指望用 `choice` 回传一个"同意"当放行凭据——Ask 的答案是给人看的选择，不是给程序看的许可。
 - `key` 别手工写 `exec.*` / `write:` / `read:` / `fetch:` 这些权限键。那是代理自动生成的，Ask 侧硬编码只会和拒绝清单、策略表打架。
@@ -307,7 +284,9 @@ Ask 不只是表单。选哪个方案、哪种写法更稳，模型通常有判�
 
 ## 使用规则
 
-- 只有"答案会改变我下一步做什么"时才弹窗。能查文档、能跑实验、能算出来的，先自己解决。
+- 判定只有两条：**答案会改变我下一步做什么**，并且**答案只有用户知道**。两条都成立就弹窗，不管这件事是"删哪些文件"还是"这趟去哪、几天、预算多少"。能查文档、能跑实验、能算出来的，先自己解决。
+- 不要用正文替代开窗：把问题写成"1/2/3 或自定义描述"等用户手打编号，等于把结构化提问降级成纯文本。这类内容属于 `choice_cards` / `multi_list` / `form`。
+- 开放问题先收窄再动手：用户目标模糊（想旅游、想换工作、想学点什么）时，先问清会改变方案的那几个维度，再给建议；不要一边猜一边输出长回答。
 - 每个选项必须写 `consequence`，说明选了会怎样，别让人盲选；推荐项加 `recommended`。
 - 弹窗前先在正文说明你要问什么、为什么必须由人定，再调工具。窗口可能在用户视线之外，正文是兜底。
 - 返回 `status=denied` 表示撞上拒绝清单，**不要重试、不要换 key 绕过**，按 `reason` 改做法或在正文说明。
